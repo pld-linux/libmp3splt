@@ -6,12 +6,12 @@
 Summary:	Libraries for the mp3splt project
 Summary(pl.UTF-8):	Biblioteki do projektu mp3splt
 Name:		libmp3splt
-Version:	0.9.1
-Release:	3
+Version:	0.9.2
+Release:	1
 License:	GPL v2
 Group:		Libraries
-Source0:	http://downloads.sourceforge.net/mp3splt/%{name}-%{version}.tar.gz
-# Source0-md5:	742f9fb4806df909c0ba25919bf9bb4f
+Source0:	https://downloads.sourceforge.net/mp3splt/%{name}-%{version}.tar.gz
+# Source0-md5:	28009187c1cbd0bce50138029532647d
 Patch0:		ltdl.patch
 URL:		http://mp3splt.sourceforge.net/
 BuildRequires:	autoconf >= 2.62
@@ -108,6 +108,7 @@ mv po/fr_FR.po po/fr.po
 %{__autoconf}
 %{__autoheader}
 %{__automake}
+CFLAGS="%{rpmcflags} -std=gnu17"
 %configure \
 	--enable-flac \
 	--enable-id3tag \
