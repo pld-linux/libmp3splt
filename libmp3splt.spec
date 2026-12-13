@@ -1,19 +1,19 @@
 #
 # Conditional build:
-%bcond_without	apidocs		# do not build and package API docs
-%bcond_without	static_libs	# don't build static libraries
+%bcond_without	apidocs		# API documentation
+%bcond_without	static_libs	# static library
 
 Summary:	Libraries for the mp3splt project
 Summary(pl.UTF-8):	Biblioteki do projektu mp3splt
 Name:		libmp3splt
 Version:	0.9.2
-Release:	1
+Release:	2
 License:	GPL v2
 Group:		Libraries
 Source0:	https://downloads.sourceforge.net/mp3splt/%{name}-%{version}.tar.gz
 # Source0-md5:	28009187c1cbd0bce50138029532647d
 Patch0:		ltdl.patch
-URL:		http://mp3splt.sourceforge.net/
+URL:		https://mp3splt.sourceforge.net/
 BuildRequires:	autoconf >= 2.62
 BuildRequires:	automake
 BuildRequires:	flac-devel >= 1.2.1
@@ -21,6 +21,7 @@ BuildRequires:	gettext-tools >= 0.18.3
 BuildRequires:	libid3tag-devel
 BuildRequires:	libltdl-devel
 BuildRequires:	libmad-devel
+BuildRequires:	libogg-devel
 BuildRequires:	libtool
 BuildRequires:	libvorbis-devel
 BuildRequires:	pcre-devel >= 1.0
@@ -29,6 +30,7 @@ BuildRequires:	pkgconfig
 BuildRequires:	doxygen
 BuildRequires:	graphviz
 %endif
+Requires:	flac%{?_isa} >= 1.2.1
 BuildRoot:	%{tmpdir}/%{name}-%{version}-root-%(id -u -n)
 
 %description
@@ -62,7 +64,7 @@ kilku sekund.
 Summary:	Header files for libmp3splt library
 Summary(pl.UTF-8):	Pliki nagłówkowe biblioteki libmp3splt
 Group:		Development/Libraries
-Requires:	%{name} = %{version}-%{release}
+Requires:	%{name}%{?_isa} = %{version}-%{release}
 
 %description devel
 Header files for libmp3splt library.
@@ -74,7 +76,7 @@ Pliki nagłówkowe biblioteki libmp3splt.
 Summary:	Static libmp3splt library
 Summary(pl.UTF-8):	Statyczna biblioteka libmp3splt
 Group:		Development/Libraries
-Requires:	%{name}-devel = %{version}-%{release}
+Requires:	%{name}-devel%{?_isa} = %{version}-%{release}
 
 %description static
 Static libmp3splt library.
@@ -97,9 +99,10 @@ Dokumentacja API biblioteki libmp3splt.
 %prep
 %setup -q
 %patch -P0 -p1
+
 sed -i -e 's/fr_FR/fr/;s/de_DE/de/;' po/LINGUAS
-mv po/de_DE.po po/de.po
-mv po/fr_FR.po po/fr.po
+%{__mv} po/de_DE.po po/de.po
+%{__mv} po/fr_FR.po po/fr.po
 
 %build
 %{__gettextize}
@@ -108,18 +111,22 @@ mv po/fr_FR.po po/fr.po
 %{__autoconf}
 %{__autoheader}
 %{__automake}
+%if %(echo "%{cc_version}" | cut -d. -f1) > 7
+# code is not C23 compliant, fall back to C17
 CFLAGS="%{rpmcflags} -std=gnu17"
+%endif
 %configure \
 	--enable-flac \
 	--enable-id3tag \
 	--enable-mp3 \
 	--enable-ogg \
 	--enable-pcre \
-	--with-ltdl-lib=%{_libdir} \
+	%{!?with_static_libs:--disable-static} \
 	--with-ltdl-include=%{_includedir} \
-	%{!?with_static_libs:--disable-static}
+	--with-ltdl-lib=%{_libdir}
 
 %{__make}
+
 %if %{with apidocs}
 %{__make} -C doc doc
 %endif
@@ -130,7 +137,11 @@ rm -rf $RPM_BUILD_ROOT
 %{__make} install \
 	DESTDIR=$RPM_BUILD_ROOT
 
+# dlopened modules
 %{__rm} $RPM_BUILD_ROOT%{_libdir}/libmp3splt0/*.{a,la}
+# obsoleted by pkg-config
+%{__rm} $RPM_BUILD_ROOT%{_libdir}/libmp3splt.la
+# packaged as %doc
 %{__rm} -r $RPM_BUILD_ROOT%{_docdir}
 
 %find_lang libmp3splt0
@@ -143,18 +154,17 @@ rm -rf $RPM_BUILD_ROOT
 
 %files -f libmp3splt0.lang
 %defattr(644,root,root,755)
-%doc AUTHORS ChangeLog NEWS README TODO
-%attr(755,root,root) %{_libdir}/libmp3splt.so.*.*.*
-%attr(755,root,root) %ghost %{_libdir}/libmp3splt.so.0
+%doc AUTHORS ChangeLog NEWS README
+%{_libdir}/libmp3splt.so.*.*.*
+%ghost %{_libdir}/libmp3splt.so.0
 %dir %{_libdir}/libmp3splt0
-%attr(755,root,root) %{_libdir}/libmp3splt0/libsplt_flac.so
-%attr(755,root,root) %{_libdir}/libmp3splt0/libsplt_mp3.so
-%attr(755,root,root) %{_libdir}/libmp3splt0/libsplt_ogg.so
+%{_libdir}/libmp3splt0/libsplt_flac.so
+%{_libdir}/libmp3splt0/libsplt_mp3.so
+%{_libdir}/libmp3splt0/libsplt_ogg.so
 
 %files devel
 %defattr(644,root,root,755)
 %{_libdir}/libmp3splt.so
-%{_libdir}/libmp3splt.la
 %{_includedir}/libmp3splt
 %{_pkgconfigdir}/libmp3splt.pc
 
@@ -167,5 +177,5 @@ rm -rf $RPM_BUILD_ROOT
 %if %{with apidocs}
 %files apidocs
 %defattr(644,root,root,755)
-%doc doc/doxygen/*
+%doc doc/doxygen/{search,*.css,*.html,*.js,*.png}
 %endif
